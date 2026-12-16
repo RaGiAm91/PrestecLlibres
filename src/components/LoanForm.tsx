@@ -1,0 +1,156 @@
+﻿"use client";
+
+import { useState } from "react";
+
+export interface LoanFormValues {
+  bookTitle: string;
+  borrowerName: string;
+  loanDate: string;
+  notes: string;
+}
+
+interface LoanFormProps {
+  onSubmit: (values: LoanFormValues) => Promise<void>;
+}
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+const initialValues = (): LoanFormValues => ({
+  bookTitle: "",
+  borrowerName: "",
+  loanDate: today(),
+  notes: "",
+});
+
+export function LoanForm({ onSubmit }: LoanFormProps) {
+  const [values, setValues] = useState<LoanFormValues>(initialValues);
+  const [submitting, setSubmitting] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) => {
+    const { name, value } = e.target;
+    setValues((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setLocalError(null);
+
+    const bookTitle = values.bookTitle.trim();
+    const borrowerName = values.borrowerName.trim();
+    const notes = values.notes.trim();
+
+    if (!bookTitle || !borrowerName || !values.loanDate) {
+      setLocalError("El títol, la persona i la data són obligatoris.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await onSubmit({ bookTitle, borrowerName, loanDate: values.loanDate, notes });
+      setValues(initialValues());
+    } catch (err) {
+      setLocalError(
+        err instanceof Error ? err.message : "No s'ha pogut desar el préstec.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <div>
+        <label
+          htmlFor="bookTitle"
+          className="mb-1 block text-sm font-medium text-[var(--ink)]"
+        >
+          Títol del llibre <span className="text-[var(--danger)]">*</span>
+        </label>
+        <input
+          id="bookTitle"
+          name="bookTitle"
+          type="text"
+          required
+          value={values.bookTitle}
+          onChange={handleChange}
+          placeholder="Ex: El petit príncep"
+          className="w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-[var(--ink)] outline-none ring-[var(--accent)]/30 placeholder:text-black/30 focus:ring-4"
+        />
+      </div>
+
+      <div>
+        <label
+          htmlFor="borrowerName"
+          className="mb-1 block text-sm font-medium text-[var(--ink)]"
+        >
+          Prestat a <span className="text-[var(--danger)]">*</span>
+        </label>
+        <input
+          id="borrowerName"
+          name="borrowerName"
+          type="text"
+          required
+          value={values.borrowerName}
+          onChange={handleChange}
+          placeholder="Nom de la persona"
+          className="w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-[var(--ink)] outline-none ring-[var(--accent)]/30 placeholder:text-black/30 focus:ring-4"
+        />
+      </div>
+
+      <div>
+        <label
+          htmlFor="loanDate"
+          className="mb-1 block text-sm font-medium text-[var(--ink)]"
+        >
+          Data del préstec <span className="text-[var(--danger)]">*</span>
+        </label>
+        <input
+          id="loanDate"
+          name="loanDate"
+          type="date"
+          required
+          value={values.loanDate}
+          onChange={handleChange}
+          className="w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-[var(--ink)] outline-none ring-[var(--accent)]/30 focus:ring-4"
+        />
+      </div>
+
+      <div>
+        <label
+          htmlFor="notes"
+          className="mb-1 block text-sm font-medium text-[var(--ink)]"
+        >
+          Notes <span className="font-normal text-[var(--muted)]">(opcional)</span>
+        </label>
+        <textarea
+          id="notes"
+          name="notes"
+          rows={2}
+          value={values.notes}
+          onChange={handleChange}
+          placeholder="Edició, estat, etc."
+          className="w-full resize-none rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-[var(--ink)] outline-none ring-[var(--accent)]/30 placeholder:text-black/30 focus:ring-4"
+        />
+      </div>
+
+      {localError ? (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {localError}
+        </p>
+      ) : null}
+
+      <button
+        type="submit"
+        disabled={submitting}
+        className="w-full rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {submitting ? "Desant..." : "Afegir préstec"}
+      </button>
+    </form>
+  );
+}
