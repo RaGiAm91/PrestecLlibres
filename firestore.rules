@@ -8,7 +8,7 @@ service cloud.firestore {
 
       allow read: if request.auth != null
         && (resource.data.userId == request.auth.uid
-            || resource.data.borrowerEmail == request.auth.token.email);
+            || resource.data.get('borrowerEmail', '') == request.auth.token.email);
 
       allow update, delete: if request.auth != null
         && resource.data.userId == request.auth.uid;

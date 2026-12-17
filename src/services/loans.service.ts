@@ -56,10 +56,8 @@ export function subscribeToUserLoans(
 
   let ownedLoans: Loan[] = [];
   let borrowedLoans: Loan[] = [];
-  let borrowedReady = !userEmail;
 
   const emit = () => {
-    if (!borrowedReady) return;
     onChange(mergeById(ownedLoans, borrowedLoans));
   };
 
@@ -85,15 +83,26 @@ export function subscribeToUserLoans(
       borrowedQuery,
       (snapshot) => {
         borrowedLoans = snapshot.docs.map((d) => toLoan(d.id, d.data() as LoanDocument));
-        borrowedReady = true;
         emit();
       },
       (error) => {
-        if (onError) onError(error);
+        // If rules are not updated yet, keep showing owned loans.
+        borrowedLoans = [];
+        emit();
+        if (onError) {
+          const code = (error as { code?: string }).code;
+          if (code === "permission-denied") {
+            onError(
+              new Error(
+                "No s'han pogut carregar els préstecs que t'han fet. Publica les regles de Firestore del projecte (firestore.rules) per permetre la lectura per borrowerEmail.",
+              ),
+            );
+          } else {
+            onError(error);
+          }
+        }
       },
     );
-  } else {
-    onChange([]);
   }
 
   return () => {

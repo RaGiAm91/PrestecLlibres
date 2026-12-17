@@ -115,8 +115,10 @@ describe("loans.service", () => {
         ],
       });
 
-      // No emit yet until borrowed snapshot arrives.
-      expect(onChange).not.toHaveBeenCalled();
+      // Owned loans are emitted immediately; borrowed loans are merged in later.
+      expect(onChange).toHaveBeenCalledWith([
+        expect.objectContaining({ id: "loan-1" }),
+      ]);
 
       borrowedCallback({
         docs: [
@@ -138,7 +140,7 @@ describe("loans.service", () => {
         ],
       });
 
-      expect(onChange).toHaveBeenCalledWith([
+      expect(onChange).toHaveBeenLastCalledWith([
         {
           id: "loan-1",
           userId: "user-123",
