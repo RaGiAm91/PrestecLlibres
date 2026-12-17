@@ -59,6 +59,15 @@ export function Dashboard() {
     });
   };
 
+  const handleLogin = async () => {
+    setError(null);
+    try {
+      await loginWithGoogle();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No s'ha pogut iniciar sessió.");
+    }
+  };
+
   const handleReturn = async (loanId: string) => {
     setBusyId(loanId);
     setError(null);
@@ -120,16 +129,23 @@ export function Dashboard() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto w-full max-w-5xl px-4 py-8">
         {loading ? (
           <div className="rounded-2xl border border-black/10 bg-white/80 p-10 text-center text-[var(--muted)] shadow-sm">
             Carregant sessió...
           </div>
         ) : !user ? (
-          <LoginCard onLogin={() => void loginWithGoogle()} />
+          <div className="space-y-4">
+            {error ? (
+              <div className="mx-auto max-w-lg rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {error}
+              </div>
+            ) : null}
+            <LoginCard onLogin={() => void handleLogin()} />
+          </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
               <section className="rounded-2xl border border-black/10 bg-white/90 p-5 shadow-sm">
                 <h2 className="mb-1 text-base font-semibold text-[var(--ink)]">
                   Nou préstec
@@ -161,9 +177,9 @@ export function Dashboard() {
               </section>
             </div>
 
-            <section className="rounded-2xl border border-black/10 bg-white/90 p-5 shadow-sm">
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <div>
+            <section className="min-w-0 rounded-2xl border border-black/10 bg-white/90 p-5 shadow-sm">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
                   <h2 className="text-base font-semibold text-[var(--ink)]">
                     Els meus préstecs
                   </h2>
@@ -171,8 +187,8 @@ export function Dashboard() {
                     Només veus els teus registres.
                   </p>
                 </div>
-                <span className="rounded-full bg-[var(--accent)]/10 px-3 py-1 text-xs font-medium text-[var(--accent-strong)]">
-                  {loans.length} total
+                <span className="shrink-0 rounded-full bg-[var(--accent)]/10 px-3 py-1 text-xs font-medium text-[var(--accent-strong)]">
+                  {visibleLoans.length} total
                 </span>
               </div>
 

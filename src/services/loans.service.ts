@@ -4,7 +4,6 @@
   deleteDoc,
   doc,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   updateDoc,
@@ -38,18 +37,14 @@ export function subscribeToUserLoans(
   onError?: (error: Error) => void,
 ): Unsubscribe {
   const db = getFirebaseDb();
-  const q = query(
-    collection(db, COLLECTION),
-    where("userId", "==", userId),
-    orderBy("createdAt", "desc"),
-  );
+  const q = query(collection(db, COLLECTION), where("userId", "==", userId));
 
   return onSnapshot(
     q,
     (snapshot) => {
-      const loans = snapshot.docs.map((d) =>
-        toLoan(d.id, d.data() as LoanDocument),
-      );
+      const loans = snapshot.docs
+        .map((d) => toLoan(d.id, d.data() as LoanDocument))
+        .sort((a, b) => b.createdAt - a.createdAt);
       onChange(loans);
     },
     (error) => {

@@ -16,4 +16,5 @@ body {
   color: var(--ink);
   font-family: "Avenir Next", "Trebuchet MS", "Segoe UI", sans-serif;
   min-height: 100vh;
+  overflow-x: hidden;
 }

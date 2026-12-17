@@ -69,7 +69,7 @@ describe("loans.service", () => {
   });
 
   describe("subscribeToUserLoans", () => {
-    it("builds a user-scoped query ordered by createdAt desc and maps snapshots", () => {
+    it("builds a user-scoped query and maps snapshots sorted by createdAt desc", () => {
       const onChange = vi.fn();
       const onError = vi.fn();
       const unsubscribe = vi.fn();
@@ -80,29 +80,15 @@ describe("loans.service", () => {
       expect(getFirebaseDb).toHaveBeenCalledTimes(1);
       expect(firestoreMocks.collection).toHaveBeenCalledWith(fakeDb, "tasks");
       expect(firestoreMocks.where).toHaveBeenCalledWith("userId", "==", "user-123");
-      expect(firestoreMocks.orderBy).toHaveBeenCalledWith("createdAt", "desc");
       expect(firestoreMocks.query).toHaveBeenCalledTimes(1);
 
-      // Simulate a Firestore snapshot callback.
+      // Simulate a Firestore snapshot callback (unsorted, to verify client-side sort).
       const snapshotCallback = firestoreMocks.onSnapshot.mock.calls[0][1] as (snap: {
         docs: Array<{ id: string; data: () => Record<string, unknown> }>;
       }) => void;
 
       snapshotCallback({
         docs: [
-          {
-            id: "loan-1",
-            data: () => ({
-              userId: "user-123",
-              bookTitle: "El Quixot",
-              borrowerName: "Anna",
-              loanDate: "2026-04-01",
-              returnDate: null,
-              status: "loaned",
-              notes: "Primera edició",
-              createdAt: 1000,
-            }),
-          },
           {
             id: "loan-2",
             data: () => ({
@@ -114,6 +100,19 @@ describe("loans.service", () => {
               status: "returned",
               // notes missing on purpose -> defaults to ""
               // createdAt missing on purpose -> defaults to 0
+            }),
+          },
+          {
+            id: "loan-1",
+            data: () => ({
+              userId: "user-123",
+              bookTitle: "El Quixot",
+              borrowerName: "Anna",
+              loanDate: "2026-04-01",
+              returnDate: null,
+              status: "loaned",
+              notes: "Primera edició",
+              createdAt: 1000,
             }),
           },
         ],
