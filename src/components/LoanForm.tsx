@@ -5,7 +5,9 @@ import { useState } from "react";
 export interface LoanFormValues {
   bookTitle: string;
   borrowerName: string;
+  borrowerEmail: string;
   loanDate: string;
+  dueDate: string;
   notes: string;
 }
 
@@ -20,7 +22,9 @@ function today(): string {
 const initialValues = (): LoanFormValues => ({
   bookTitle: "",
   borrowerName: "",
+  borrowerEmail: "",
   loanDate: today(),
+  dueDate: "",
   notes: "",
 });
 
@@ -42,6 +46,7 @@ export function LoanForm({ onSubmit }: LoanFormProps) {
 
     const bookTitle = values.bookTitle.trim();
     const borrowerName = values.borrowerName.trim();
+    const borrowerEmail = values.borrowerEmail.trim().toLowerCase();
     const notes = values.notes.trim();
 
     if (!bookTitle || !borrowerName || !values.loanDate) {
@@ -49,9 +54,21 @@ export function LoanForm({ onSubmit }: LoanFormProps) {
       return;
     }
 
+    if (borrowerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(borrowerEmail)) {
+      setLocalError("El correu electrònic no és vàlid.");
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await onSubmit({ bookTitle, borrowerName, loanDate: values.loanDate, notes });
+      await onSubmit({
+        bookTitle,
+        borrowerName,
+        borrowerEmail,
+        loanDate: values.loanDate,
+        dueDate: values.dueDate,
+        notes,
+      });
       setValues(initialValues());
     } catch (err) {
       setLocalError(
@@ -104,20 +121,62 @@ export function LoanForm({ onSubmit }: LoanFormProps) {
 
       <div>
         <label
-          htmlFor="loanDate"
+          htmlFor="borrowerEmail"
           className="mb-1 block text-sm font-medium text-[var(--ink)]"
         >
-          Data del préstec <span className="text-[var(--danger)]">*</span>
+          Correu de la persona{" "}
+          <span className="font-normal text-[var(--muted)]">(opcional)</span>
         </label>
         <input
-          id="loanDate"
-          name="loanDate"
-          type="date"
-          required
-          value={values.loanDate}
+          id="borrowerEmail"
+          name="borrowerEmail"
+          type="email"
+          value={values.borrowerEmail}
           onChange={handleChange}
-          className="w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-[var(--ink)] outline-none ring-[var(--accent)]/30 focus:ring-4"
+          placeholder="persona@exemple.com"
+          className="w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-[var(--ink)] outline-none ring-[var(--accent)]/30 placeholder:text-black/30 focus:ring-4"
         />
+        <p className="mt-1 text-xs text-[var(--muted)]">
+          Si és un usuari registrat, podrà veure aquest préstec.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label
+            htmlFor="loanDate"
+            className="mb-1 block text-sm font-medium text-[var(--ink)]"
+          >
+            Data del préstec <span className="text-[var(--danger)]">*</span>
+          </label>
+          <input
+            id="loanDate"
+            name="loanDate"
+            type="date"
+            required
+            value={values.loanDate}
+            onChange={handleChange}
+            className="w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-[var(--ink)] outline-none ring-[var(--accent)]/30 focus:ring-4"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="dueDate"
+            className="mb-1 block text-sm font-medium text-[var(--ink)]"
+          >
+            Data límit{" "}
+            <span className="font-normal text-[var(--muted)]">(opcional)</span>
+          </label>
+          <input
+            id="dueDate"
+            name="dueDate"
+            type="date"
+            value={values.dueDate}
+            onChange={handleChange}
+            className="w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-[var(--ink)] outline-none ring-[var(--accent)]/30 focus:ring-4"
+          />
+        </div>
       </div>
 
       <div>

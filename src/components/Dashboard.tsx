@@ -25,6 +25,7 @@ export function Dashboard() {
     }
     const unsubscribe = subscribeToUserLoans(
       user.uid,
+      user.email,
       (nextLoans) => {
         setLoans(nextLoans);
         setError(null);
@@ -39,11 +40,17 @@ export function Dashboard() {
   }, [user]);
 
   const visibleLoans = user ? loans : [];
+  const lentLoans = visibleLoans.filter((l) => l.userId === user?.uid);
+  const borrowedLoans = visibleLoans.filter((l) => l.userId !== user?.uid);
+  const activeLent = lentLoans.filter((l) => l.status === "loaned").length;
+  const activeBorrowed = borrowedLoans.filter((l) => l.status === "loaned").length;
 
   const handleCreate = async (data: {
     bookTitle: string;
     borrowerName: string;
+    borrowerEmail: string;
     loanDate: string;
+    dueDate: string;
     notes: string;
   }) => {
     if (!user) return;
@@ -52,7 +59,9 @@ export function Dashboard() {
       userId: user.uid,
       bookTitle: data.bookTitle,
       borrowerName: data.borrowerName,
+      borrowerEmail: data.borrowerEmail,
       loanDate: data.loanDate,
+      dueDate: data.dueDate || null,
       returnDate: null,
       status: "loaned",
       notes: data.notes,
@@ -151,7 +160,7 @@ export function Dashboard() {
                   Nou préstec
                 </h2>
                 <p className="mb-4 text-sm text-[var(--muted)]">
-                  Registra qui s&apos;enduu quin llibre.
+                  Registra qui s&apos;enduu quin llibre. Si poses el seu correu, el podrà veure.
                 </p>
                 <LoanForm onSubmit={handleCreate} />
               </section>
@@ -163,15 +172,15 @@ export function Dashboard() {
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   <div className="rounded-xl bg-white/80 p-3">
                     <p className="text-2xl font-semibold text-[var(--ink)]">
-                      {visibleLoans.filter((l) => l.status === "loaned").length}
+                      {activeLent}
                     </p>
-                    <p className="text-xs text-[var(--muted)]">En préstec</p>
+                    <p className="text-xs text-[var(--muted)]">Prestats per mi</p>
                   </div>
                   <div className="rounded-xl bg-white/80 p-3">
                     <p className="text-2xl font-semibold text-[var(--ink)]">
-                      {visibleLoans.filter((l) => l.status === "returned").length}
+                      {activeBorrowed}
                     </p>
-                    <p className="text-xs text-[var(--muted)]">Retornats</p>
+                    <p className="text-xs text-[var(--muted)]">M&apos;han prestat</p>
                   </div>
                 </div>
               </section>
@@ -184,7 +193,7 @@ export function Dashboard() {
                     Els meus préstecs
                   </h2>
                   <p className="text-sm text-[var(--muted)]">
-                    Només veus els teus registres.
+                    Llibres que has prestat i llibres que t&apos;han prestat.
                   </p>
                 </div>
                 <span className="shrink-0 rounded-full bg-[var(--accent)]/10 px-3 py-1 text-xs font-medium text-[var(--accent-strong)]">
@@ -200,6 +209,8 @@ export function Dashboard() {
 
               <LoanList
                 loans={visibleLoans}
+                currentUserId={user.uid}
+                currentUserEmail={user.email}
                 busyId={busyId}
                 onReturn={handleReturn}
                 onDelete={handleDelete}

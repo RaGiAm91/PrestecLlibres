@@ -57,7 +57,9 @@ const baseInput: LoanInput = {
   userId: "user-123",
   bookTitle: "El Quixot",
   borrowerName: "Anna",
+  borrowerEmail: "anna@example.com",
   loanDate: "2026-04-01",
+  dueDate: "2026-04-30",
   returnDate: null,
   status: "loaned",
   notes: "Primera edició",
@@ -69,50 +71,68 @@ describe("loans.service", () => {
   });
 
   describe("subscribeToUserLoans", () => {
-    it("builds a user-scoped query and maps snapshots sorted by createdAt desc", () => {
+    it("subscribes to owned and borrowed loans, merges and sorts by createdAt desc", () => {
       const onChange = vi.fn();
       const onError = vi.fn();
-      const unsubscribe = vi.fn();
-      firestoreMocks.onSnapshot.mockReturnValue(unsubscribe);
+      const unsubOwned = vi.fn();
+      const unsubBorrowed = vi.fn();
+      firestoreMocks.onSnapshot
+        .mockReturnValueOnce(unsubOwned)
+        .mockReturnValueOnce(unsubBorrowed);
 
-      const result = subscribeToUserLoans("user-123", onChange, onError);
+      const result = subscribeToUserLoans("user-123", "anna@example.com", onChange, onError);
 
       expect(getFirebaseDb).toHaveBeenCalledTimes(1);
-      expect(firestoreMocks.collection).toHaveBeenCalledWith(fakeDb, "tasks");
       expect(firestoreMocks.where).toHaveBeenCalledWith("userId", "==", "user-123");
-      expect(firestoreMocks.query).toHaveBeenCalledTimes(1);
+      expect(firestoreMocks.where).toHaveBeenCalledWith("borrowerEmail", "==", "anna@example.com");
+      expect(firestoreMocks.query).toHaveBeenCalledTimes(2);
+      expect(firestoreMocks.onSnapshot).toHaveBeenCalledTimes(2);
 
-      // Simulate a Firestore snapshot callback (unsorted, to verify client-side sort).
-      const snapshotCallback = firestoreMocks.onSnapshot.mock.calls[0][1] as (snap: {
+      const ownedCallback = firestoreMocks.onSnapshot.mock.calls[0][1] as (snap: {
+        docs: Array<{ id: string; data: () => Record<string, unknown> }>;
+      }) => void;
+      const borrowedCallback = firestoreMocks.onSnapshot.mock.calls[1][1] as (snap: {
         docs: Array<{ id: string; data: () => Record<string, unknown> }>;
       }) => void;
 
-      snapshotCallback({
+      ownedCallback({
         docs: [
-          {
-            id: "loan-2",
-            data: () => ({
-              userId: "user-123",
-              bookTitle: "1984",
-              borrowerName: "Joan",
-              loanDate: "2026-04-02",
-              returnDate: "2026-04-10",
-              status: "returned",
-              // notes missing on purpose -> defaults to ""
-              // createdAt missing on purpose -> defaults to 0
-            }),
-          },
           {
             id: "loan-1",
             data: () => ({
               userId: "user-123",
               bookTitle: "El Quixot",
               borrowerName: "Anna",
+              borrowerEmail: "anna@example.com",
               loanDate: "2026-04-01",
+              dueDate: "2026-04-30",
               returnDate: null,
               status: "loaned",
               notes: "Primera edició",
               createdAt: 1000,
+            }),
+          },
+        ],
+      });
+
+      // No emit yet until borrowed snapshot arrives.
+      expect(onChange).not.toHaveBeenCalled();
+
+      borrowedCallback({
+        docs: [
+          {
+            id: "loan-2",
+            data: () => ({
+              userId: "user-999",
+              bookTitle: "1984",
+              borrowerName: "Joan",
+              borrowerEmail: "anna@example.com",
+              loanDate: "2026-04-02",
+              dueDate: null,
+              returnDate: "2026-04-10",
+              status: "returned",
+              // notes missing on purpose -> defaults to ""
+              // createdAt missing on purpose -> defaults to 0
             }),
           },
         ],
@@ -124,7 +144,9 @@ describe("loans.service", () => {
           userId: "user-123",
           bookTitle: "El Quixot",
           borrowerName: "Anna",
+          borrowerEmail: "anna@example.com",
           loanDate: "2026-04-01",
+          dueDate: "2026-04-30",
           returnDate: null,
           status: "loaned",
           notes: "Primera edició",
@@ -132,17 +154,34 @@ describe("loans.service", () => {
         },
         {
           id: "loan-2",
-          userId: "user-123",
+          userId: "user-999",
           bookTitle: "1984",
           borrowerName: "Joan",
+          borrowerEmail: "anna@example.com",
           loanDate: "2026-04-02",
+          dueDate: null,
           returnDate: "2026-04-10",
           status: "returned",
           notes: "",
           createdAt: 0,
         },
       ]);
-      expect(result).toBe(unsubscribe);
+
+      result();
+      expect(unsubOwned).toHaveBeenCalledTimes(1);
+      expect(unsubBorrowed).toHaveBeenCalledTimes(1);
+    });
+
+    it("subscribes only to owned loans when email is missing", () => {
+      const onChange = vi.fn();
+      const unsubOwned = vi.fn();
+      firestoreMocks.onSnapshot.mockReturnValueOnce(unsubOwned);
+
+      subscribeToUserLoans("user-123", null, onChange);
+
+      expect(firestoreMocks.onSnapshot).toHaveBeenCalledTimes(1);
+      expect(firestoreMocks.where).toHaveBeenCalledTimes(1);
+      expect(firestoreMocks.where).toHaveBeenCalledWith("userId", "==", "user-123");
     });
 
     it("forwards snapshot errors to onError when provided", () => {
@@ -150,7 +189,7 @@ describe("loans.service", () => {
       const onError = vi.fn();
       firestoreMocks.onSnapshot.mockReturnValue(vi.fn());
 
-      subscribeToUserLoans("user-123", onChange, onError);
+      subscribeToUserLoans("user-123", "anna@example.com", onChange, onError);
 
       const errorCallback = firestoreMocks.onSnapshot.mock.calls[0][2] as (e: Error) => void;
       const err = new Error("boom");

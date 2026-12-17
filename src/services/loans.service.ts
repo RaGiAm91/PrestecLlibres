@@ -23,7 +23,9 @@ function toLoan(id: string, data: LoanDocument): Loan {
     userId: data.userId,
     bookTitle: data.bookTitle,
     borrowerName: data.borrowerName,
+    borrowerEmail: data.borrowerEmail ?? "",
     loanDate: data.loanDate,
+    dueDate: data.dueDate ?? null,
     returnDate: data.returnDate ?? null,
     status: data.status,
     notes: data.notes ?? "",
@@ -31,28 +33,73 @@ function toLoan(id: string, data: LoanDocument): Loan {
   };
 }
 
+function sortLoans(loans: Loan[]): Loan[] {
+  return loans.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+function mergeById(primary: Loan[], secondary: Loan[]): Loan[] {
+  const map = new Map<string, Loan>();
+  for (const loan of [...primary, ...secondary]) {
+    map.set(loan.id, loan);
+  }
+  return sortLoans(Array.from(map.values()));
+}
+
 export function subscribeToUserLoans(
   userId: string,
+  userEmail: string | null,
   onChange: (loans: Loan[]) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
   const db = getFirebaseDb();
-  const q = query(collection(db, COLLECTION), where("userId", "==", userId));
+  const ownedQuery = query(collection(db, COLLECTION), where("userId", "==", userId));
 
-  return onSnapshot(
-    q,
+  let ownedLoans: Loan[] = [];
+  let borrowedLoans: Loan[] = [];
+  let borrowedReady = !userEmail;
+
+  const emit = () => {
+    if (!borrowedReady) return;
+    onChange(mergeById(ownedLoans, borrowedLoans));
+  };
+
+  const unsubOwned = onSnapshot(
+    ownedQuery,
     (snapshot) => {
-      const loans = snapshot.docs
-        .map((d) => toLoan(d.id, d.data() as LoanDocument))
-        .sort((a, b) => b.createdAt - a.createdAt);
-      onChange(loans);
+      ownedLoans = snapshot.docs.map((d) => toLoan(d.id, d.data() as LoanDocument));
+      emit();
     },
     (error) => {
-      if (onError) {
-        onError(error);
-      }
+      if (onError) onError(error);
     },
   );
+
+  let unsubBorrowed: Unsubscribe = () => {};
+
+  if (userEmail) {
+    const borrowedQuery = query(
+      collection(db, COLLECTION),
+      where("borrowerEmail", "==", userEmail),
+    );
+    unsubBorrowed = onSnapshot(
+      borrowedQuery,
+      (snapshot) => {
+        borrowedLoans = snapshot.docs.map((d) => toLoan(d.id, d.data() as LoanDocument));
+        borrowedReady = true;
+        emit();
+      },
+      (error) => {
+        if (onError) onError(error);
+      },
+    );
+  } else {
+    onChange([]);
+  }
+
+  return () => {
+    unsubOwned();
+    unsubBorrowed();
+  };
 }
 
 export async function createLoan(input: LoanInput): Promise<string> {

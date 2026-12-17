@@ -5,7 +5,9 @@ export interface Loan {
   userId: string;
   bookTitle: string;
   borrowerName: string;
+  borrowerEmail: string;
   loanDate: string;
+  dueDate: string | null;
   returnDate: string | null;
   status: LoanStatus;
   notes: string;
